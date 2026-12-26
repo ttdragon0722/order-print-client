@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("order-print-client")]
 [assembly: AssemblyDescription("向點餐伺服器取得單據並用 Windows 印表機列印")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.5")]
 
 namespace OrderPrintClient

@@ -216,4 +216,54 @@ namespace OrderPrintClient.Tests
             Check.Contains("找不到印表機", message);
         }
     }
+
+    /// <summary>假的列印佇列：可以只收下一部分資料，並記下呼叫順序。</summary>
+    internal sealed class FakeSpooler : ISpooler
+    {
+        public readonly List<string> Calls = new List<string>();
+        public bool PageFails;
+        public int Accepts = int.MaxValue;
+
+        public bool Open(string queue, out IntPtr handle) { handle = new IntPtr(1); return true; }
+        public bool StartDocument(IntPtr handle) { Calls.Add("start"); return true; }
+        public bool StartPage(IntPtr handle) { return !PageFails; }
+        public bool Write(IntPtr handle, byte[] data, out int written)
+        {
+            written = Math.Min(Accepts, data.Length);
+            Calls.Add("write");
+            return true;
+        }
+        public void EndPage(IntPtr handle) { }
+        public void EndDocument(IntPtr handle) { Calls.Add("end"); }
+        public void Abort(IntPtr handle) { Calls.Add("abort"); }
+        public void Close(IntPtr handle) { Calls.Add("close"); }
+    }
+
+    public static class RawPrinterTests
+    {
+        [Test]
+        public static void 完整送出時正常結束()
+        {
+            var spooler = new FakeSpooler();
+            new RawPrinter("P", spooler).Print(new byte[] { 1, 2, 3 });
+            Check.Equal("start write end close", string.Join(" ", spooler.Calls));
+        }
+
+        [Test]
+        public static void 只送出一部分時整張作廢()
+        {
+            var spooler = new FakeSpooler { Accepts = 2 };
+            string message = Check.Throws<PrinterException>(() => new RawPrinter("P", spooler).Print(new byte[] { 1, 2, 3 }));
+            Check.Equal("送進列印佇列的資料不完整（2/3 bytes），這張已作廢", message);
+            Check.Equal("start write abort close", string.Join(" ", spooler.Calls));
+        }
+
+        [Test]
+        public static void 無法開始頁面時也作廢()
+        {
+            var spooler = new FakeSpooler { PageFails = true };
+            Check.Throws<PrinterException>(() => new RawPrinter("P", spooler).Print(new byte[] { 1 }));
+            Check.Equal("start abort close", string.Join(" ", spooler.Calls));
+        }
+    }
 }
